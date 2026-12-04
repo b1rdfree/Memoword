@@ -13,6 +13,12 @@
 wordbank-data/
 data/
 audio/
+
+# 后端运行时数据 / 用户手动放入的资源（不入库）
+backend/data/
+backend/words/
+backend/audio/
+
 *.sqlite
 *.sqlite-journal
 *.db
@@ -22,6 +28,7 @@ audio/
 # ============================================
 node_modules/
 dist/
+frontend/dist/
 build/
 coverage/
 .vite/

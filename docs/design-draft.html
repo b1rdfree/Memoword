@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memoword 设计稿 v1.12</title>
+<style>
+:root{
+  --bg:#f3f0ff; --bg2:#eef5ff; --card:#ffffff; --card2:#f8f7ff;
+  --text:#2b2b3d; --muted:#7d7d95; --line:#e8e6f2;
+  --purple:#7158d6; --purple-soft:#ede8ff; --purple-deep:#4c37a8;
+  --green:#20a36b; --green-dark:#168a58; --green-soft:#e6f7ef;
+  --red:#d9564f; --amber:#e0a126;
+  --shadow:0 10px 30px rgba(80,60,150,.10);
+  --paper:#ffffff; --ink:#22222e; --dashed:#b9b9c6;
+}
+[data-theme="dark"]{
+  --bg:#151423; --bg2:#191b2c; --card:#212033; --card2:#292840;
+  --text:#ecebf7; --muted:#a4a2bd; --line:#393751;
+  --purple:#a78bfa; --purple-soft:#332c55; --purple-deep:#c4b5fd;
+  --green:#3ecf8e; --green-dark:#2bb477; --green-soft:#1e4536;
+  --red:#ff8a80; --amber:#ffd166;
+  --shadow:0 10px 30px rgba(0,0,0,.28);
+  --paper:#f7f6fb; --ink:#22222e; --dashed:#9a9aa8;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:linear-gradient(140deg,var(--bg),var(--bg2));min-height:100vh}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 22px 80px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,var(--purple),#9a7cff);color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px;box-shadow:var(--shadow)}
+h1{margin:0;font-size:26px;letter-spacing:.3px}
+.sub{margin:5px 0 0;color:var(--muted);font-size:13px}
+.theme-btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:9px 16px;font-size:13px;cursor:pointer;box-shadow:var(--shadow)}
+.decisions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:34px}
+.decision{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12px;color:var(--muted)}
+.decision b{color:var(--purple);font-weight:700}
+section{margin-bottom:46px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-no{font-size:12px;font-weight:800;color:#fff;background:var(--purple);border-radius:8px;padding:4px 8px}
+h2{margin:0;font-size:19px}
+.sec-note{color:var(--muted);font-size:12px;margin-left:auto}
+.flow{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding:4px 2px 14px}
+.flow-node{flex:1 0 132px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);position:relative}
+.flow-node .n{font-size:11px;color:var(--purple);font-weight:800}
+.flow-node .t{font-size:14px;font-weight:700;margin:6px 0 4px}
+.flow-node .d{font-size:11px;color:var(--muted);line-height:1.55}
+.flow-arrow{align-self:center;color:var(--purple);font-size:18px;flex:0 0 auto}
+.grid{display:grid;gap:20px}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.two,.three{grid-template-columns:1fr}.sec-note{display:none}}
+.frame{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:var(--shadow)}
+.frame-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.frame-title strong{font-size:14px}
+.tag{font-size:11px;color:var(--purple);background:var(--purple-soft);border-radius:999px;padding:4px 10px}
+.phone{background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:18px;min-height:560px}
+.phone-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:6px}
+.phone-sub{font-size:11px;color:var(--muted);margin-bottom:16px}
+.lbl{font-size:11px;font-weight:700;color:var(--muted);margin:15px 0 8px;display:flex;justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:var(--card);color:var(--muted)}
+.chip.on{border-color:var(--purple);color:var(--purple);background:var(--purple-soft);font-weight:700}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper span{width:28px;height:28px;border:1px solid var(--line);border-radius:9px;display:grid;place-items:center;font-size:15px}
+.stepper b{min-width:38px;text-align:center;font-size:13px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);font-size:11px;line-height:1.5}
+.mode.on{border:2px solid var(--purple);background:var(--purple-soft);font-weight:700}
+.mode .ico{font-size:17px;display:block;margin-bottom:4px}
+.seg{display:flex;gap:5px;flex-wrap:wrap}
+.seg span{font-size:10px;padding:5px 8px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--muted)}
+.seg span.on{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:700}
+.select{width:100%;appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:12px;padding:10px 32px 10px 12px;margin-bottom:2px;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--purple) 50%),linear-gradient(135deg,var(--purple) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.select:focus{outline:2px solid var(--purple-soft);border-color:var(--purple)}
+.select-hint{font-size:10px;color:var(--muted);margin:2px 0 4px}
+.btn{display:block;width:100%;margin-top:18px;background:var(--green);color:#fff;border-radius:12px;padding:12px;text-align:center;font-size:14px;font-weight:800;box-shadow:0 6px 14px rgba(32,163,107,.25)}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);box-shadow:none;font-size:11px;padding:9px;margin-top:8px}
+.textarea{border:1px dashed var(--line);border-radius:10px;height:58px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px;background:var(--card);margin-top:8px}
+.progress{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.bar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:30%;background:var(--purple);border-radius:6px}
+.stage{text-align:center;padding:34px 10px 20px}
+.play{width:86px;height:86px;border-radius:50%;margin:0 auto;background:linear-gradient(135deg,var(--purple),#a68bff);color:#fff;display:grid;place-items:center;font-size:34px;box-shadow:0 12px 26px rgba(113,88,214,.35)}
+.ipa{color:var(--muted);font-size:12px;margin-top:12px;letter-spacing:1px}
+.hint{font-size:11px;color:var(--muted);margin-top:8px}
+.answer{margin-top:20px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13px;color:var(--muted);background:var(--card);min-height:44px;display:flex;align-items:center}
+.answer.cursor{border-color:var(--purple)}
+.answer.cursor::after{content:"";width:1px;height:16px;background:var(--purple);margin-left:2px;animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.row-btns{display:flex;gap:8px;margin-top:12px}
+.row-btns div{flex:1;text-align:center;font-size:11px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.row-btns div:first-child{color:var(--purple);border-color:var(--purple)}
+.notice{background:var(--purple-soft);color:var(--purple);border-radius:10px;padding:10px 12px;font-size:11px;line-height:1.6;margin-bottom:12px}
+.wordcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px 16px;text-align:center;margin-bottom:14px}
+.big-word{font-size:34px;font-weight:800;letter-spacing:1px;line-height:1.2}
+.card-ipa{font-size:12px;color:var(--purple);margin-top:8px;letter-spacing:1px}
+.card-cn{font-size:15px;font-weight:700;margin-top:16px}
+.card-en{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
+.mini-play{width:42px;height:42px;border-radius:50%;background:var(--purple-soft);color:var(--purple);display:grid;place-items:center;font-size:17px;margin:16px auto 0;cursor:pointer}
+.familiar{display:grid;grid-template-columns:1fr;gap:8px}
+.familiar div{text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:10px;font-size:11px;background:var(--card)}
+.familiar div:nth-child(1){color:var(--red)}
+.familiar div:nth-child(2){color:var(--green);border-color:var(--green);background:var(--green-soft);font-weight:700}
+.study-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:8px 6px;border-bottom:1px solid var(--line);background:var(--card);border-radius:8px;margin-bottom:3px}
+.study-row .w{flex:0 0 100px;font-weight:700}
+.study-row .p{flex:0 0 80px;color:var(--purple);font-size:10px}
+.study-row .c{flex:1;color:var(--muted)}
+.study-row .m{font-size:10px;color:var(--green)}
+.study-row .act{font-size:10px;color:var(--green);border:1px solid var(--green);border-radius:8px;padding:3px 6px;white-space:nowrap}
+.viewtabs{display:flex;gap:5px}
+.viewtabs span{font-size:10px;padding:4px 8px;border-radius:8px;border:1px solid var(--line)}
+.viewtabs span.on{background:var(--purple-soft);border-color:var(--purple);color:var(--purple);font-weight:700}
+.result-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:8px 0;border-bottom:1px solid var(--line)}
+.result-row .idx{color:var(--purple);font-weight:800;width:20px}
+.result-row .wd{flex:1;font-weight:700}
+.result-row .ans{color:var(--muted)}
+.lbl2{font-size:10px;color:var(--muted);min-width:24px}
+.tick,.cross{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;flex:0 0 auto}
+.tick.on{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.cross.on{background:var(--red);border-color:var(--red);color:#fff}
+.result-input{border:1px solid var(--line);border-radius:8px;height:24px;flex:0 0 90px;font-size:10px;color:var(--muted);display:flex;align-items:center;padding:0 7px}
+.ring-wrap{display:flex;align-items:center;gap:18px}
+.ring-txt{font-size:12px;line-height:2}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.kpi b{display:block;font-size:19px;color:var(--purple)}
+.kpi span{font-size:10px;color:var(--muted)}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.bubble{margin-top:16px;background:var(--green-soft);border-radius:12px;padding:12px;font-size:12px;color:var(--green);display:flex;gap:10px;align-items:center}
+.mistakes{margin-top:16px}
+.mistake{display:flex;justify-content:space-between;gap:8px;font-size:11px;padding:9px 0;border-bottom:1px solid var(--line)}
+.mistake .no{color:var(--purple);font-weight:800}
+.mistake .wrong{color:var(--red);text-decoration:line-through}
+.mistake .ok{color:var(--green);font-weight:700}
+.paper{background:var(--paper);color:var(--ink);border-radius:6px;padding:26px 24px;box-shadow:var(--shadow);min-height:470px;border:1px solid #e2e2e8}
+.paper h3{margin:0 0 4px;font-size:17px;text-align:center;letter-spacing:3px}
+.paper .meta{display:flex;justify-content:space-between;font-size:10px;color:#666;border-bottom:1px solid #ccc;padding-bottom:8px;margin-bottom:10px}
+.paper .desc{font-size:10px;line-height:1.6;color:#555;margin-bottom:14px}
+.pitem{display:flex;align-items:baseline;gap:8px;margin:0 0 9px;font-size:11px}
+.pitem b{width:18px}
+.pitem .cn{min-width:110px;max-width:44%}
+.pitem .line{flex:1;border-bottom:1px dashed var(--dashed);height:14px}
+.ans-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;font-size:11px;margin-top:12px}
+.ans-grid div{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:6px}
+.legend{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7}
+.rule-table{width:100%;border-collapse:collapse;font-size:12px}
+.rule-table th,.rule-table td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.rule-table th{color:var(--muted);font-weight:700;width:150px}
+.toast{background:var(--green-soft);color:var(--green);border:1px dashed var(--green);border-radius:10px;padding:9px 11px;font-size:10px;line-height:1.6;margin-bottom:10px}
+.swap{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:10px 0 6px;font-size:10px}
+.swap span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.swap span.hi{border-color:var(--green);color:var(--green);background:var(--green-soft);font-weight:700}
+.swap i{color:var(--purple);font-style:normal;font-size:13px}
+.lib-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.lib-tools .search{flex:1 1 130px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--muted);font-size:10px;padding:9px 10px}
+.lib-tools select{flex:1 1 110px;width:auto;margin:0;font-size:10px;padding:8px 26px 8px 9px;background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%}
+.lib-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:9px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:6px;flex-wrap:wrap}
+.lib-row .w{font-weight:700}
+.lib-row .p{color:var(--purple);font-size:10px}
+.lib-row .c{color:var(--muted);flex:1}
+.lib-row .meta2{font-size:9px;color:var(--muted)}
+.lib-row .out{color:var(--red);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-size:10px;white-space:nowrap}
+.badge-new{color:var(--green);font-size:9px;background:var(--green-soft);border-radius:6px;padding:2px 5px}
+.vscrollbox{display:flex;gap:6px;align-items:stretch}
+.vport{flex:1;height:210px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--card2);position:relative}
+.vinner{position:relative;height:600px}
+.vrow{position:absolute;left:0;right:0;height:52px;display:flex;align-items:center;gap:6px;padding:0 9px;font-size:10px;border-bottom:1px solid var(--line);background:var(--card)}
+.vrow:nth-child(odd){background:var(--card2)}
+.vrow b{color:var(--purple);font-size:11px}
+.vrow span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow .right{margin-left:auto;color:var(--red);font-size:9px;white-space:nowrap}
+.vbar{width:7px;border-radius:7px;background:var(--line);position:relative;min-height:210px}
+.vbar i{position:absolute;left:0;right:0;top:10%;height:32%;background:var(--purple);border-radius:7px;opacity:.6}
+@media(max-width:600px){.lib-row .c{flex-basis:100%}}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:50px}
+@media print{.theme-btn,.decisions,.sec-head,.frame-title{display:none}body{background:#fff}.frame{box-shadow:none;border:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1>Memoword · 设计稿 v1.12</h1>
+        <p class="sub">纯本地离线英语背词 / 听写工具 · 先背诵再听写 · 已熟悉即原位补位 · 虚拟滚动 + 后端 JSON 持久化 · 三端等权 · 纸笔作答、网页记录结果</p>
+      </div>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">切换深色主题</button>
+  </header>
+
+  <div class="decisions">
+    <span class="decision">级别 <b>单选</b></span>
+    <span class="decision">抽词 <b>同轮无放回，不重复</b></span>
+    <span class="decision">候选池 <b>三选一：新词 / 错词+新词 / 全量</b></span>
+    <span class="decision">学习流程 <b>先背诵再听写（可跳过）</b></span>
+    <span class="decision">模式 <b>4 种：听英写英和中 / 听中写英 / 看中写英 / 看英写中</b></span>
+    <span class="decision">已熟悉 <b>抽离 + 必定原位补 1 词（立刻显示）</b></span>
+    <span class="decision">背诵页 <b>只标已熟悉，无「生词」按钮</b></span>
+    <span class="decision">新页面 <b>已熟悉词库：虚拟滚动 + 后端 familiar.json</b></span>
+    <span class="decision">控件 <b>模式与抽词策略用下拉，跨端等权</b></span>
+    <span class="decision">设备 <b>手机 / 平板 / 电脑权重相同</b></span>
+    <span class="decision">资源 <b>词表音频放 backend，不进构建产物</b></span>
+    <span class="decision">目录 <b>script / backend / frontend 三个文件夹</b></span>
+    <span class="decision">启动 <b>node script/start.js，前端产物在 frontend/dist</b></span>
+    <span class="decision">作答 <b>人在纸上写，网页无输入框</b></span>
+    <span class="decision">判题 <b>人自判、结果录入制</b></span>
+    <span class="decision">机器 <b>不判分，只记录</b></span>
+    <span class="decision">听写纸 <b>每页 10 题 / 答案独立 / 写完回录</b></span>
+    <span class="decision">视觉 <b>浅紫 + 深浅双主题</b></span>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">01</span><h2>核心流程</h2><span class="sec-note">配置 → 背诵（熟悉即抽离补位）→ 作答 → 登记 → 沉淀 → 打印</span></div>
+    <div class="flow">
+      <div class="flow-node"><div class="n">STEP 1</div><div class="t">选级别</div><div class="d">小学到 GRE，单选一级，显示可用词数</div></div>
+      <div class="flow-arrow">›</div>
+      <div class="flow-node"><div class="n">STEP 2</div><div class="t">定数量</div><div class="d">默认 10，可选 5 / 10 / 20 / 50 / 自定义</div></div>
+      <div class="flow-arrow">›</div>
+      <div class="flow-node"><div class="n">STEP 3</div><div class="t">选模式</div><div class="d">听英写英和中 / 听中写英 / 看中写英 / 看英写中</div></div>
+      <div class="flow-arrow">›</div>
+      <div class="flow-node"><div class="n">STEP 4</div><div class="t">先背诵</div><div class="d">按策略抽词；看词卡、听音；只标「已熟悉」，抽离后原位补 1 词并立刻显示</div></div>
+      <div class="flow-arrow">›</div>
+      <div class="flow-node"><div class="n">STEP 5</div><div class="t">纸笔作答</div><div class="d">用补位后的本批词放题/播放，人在现实纸上写</div></div>
+      <div class="flow-arrow">›</div>
+      <div class="flow-node"><div class="n">STEP 6</div><div class="t">结果录入</div><div class="d">逐题登记对/错与错误内容；机器不判分</div></div>
+      <div class="flow-arrow">›</div>
+      <div class="flow-node"><div class="n">STEP 7</div><div class="t">统计沉淀</div><div class="d">错题本、已熟悉词库、趋势图、打印听写纸回录</div></div>
+    </div>
+    <div class="frame" style="margin-top:4px">
+      <strong style="font-size:12px">背诵中的闭环：标已熟悉 → 抽离 → 原位补位（每次都补）</strong>
+      <div class="swap">
+        <span>第 3 词 abacus</span><i>›</i><span class="hi">✅ 设为已熟悉</span><i>›</i><span>写入 familiar.json</span><i>›</i><span class="hi">ability 原位顶替第 3 词</span><i>›</i><span>卡片立刻显示 ability，进度仍 3 / 10</span>
+      </div>
+      <div class="legend" style="margin-top:0"><b>每次标记必定补 1 词</b>，补位池三级放宽：① 当前策略候选池（排除 seenWords 与已熟悉词）→ ② 本级别全量词表（仍去重）→ ③ 确实无词可补才提示减 1，不用重复词凑数。10 秒内可撤销整套动作，原词回第 3 词位置。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">02</span><h2>配置页（首页）</h2><span class="sec-note">对应参考图 1 · 词库配置台</span></div>
+    <div class="frame">
+      <div class="frame-title"><strong>配置页</strong><span class="tag">✅ 已熟悉 48 词 · 词库 N 词</span></div>
+      <div class="phone">
+        <div class="phone-top"><span>Memoword</span><span>✅ 已熟悉 48 词　⚙ 设置</span></div>
+        <div class="phone-sub">选级别、定数量、挑模式，开始一轮听写</div>
+        <div class="notice">✍️ 请准备好纸笔：答案写在现实纸上，网页只放题；写完回网页录入结果。</div>
+
+        <div class="lbl"><span>选择级别（单选）</span><span>小学 · 3,496 词</span></div>
+        <div class="chips">
+          <span class="chip on">小学</span><span class="chip">初中</span><span class="chip">高中</span>
+          <span class="chip">四级</span><span class="chip">六级</span><span class="chip">专四</span>
+          <span class="chip">专八</span><span class="chip">考研</span><span class="chip">雅思</span>
+          <span class="chip">托福</span><span class="chip">GRE</span>
+        </div>
+
+        <div class="lbl"><span>听写数量</span><span>将抽取 10 词</span></div>
+        <div class="stepper"><span>−</span><b>10</b><span>＋</span><span style="border-radius:999px;font-size:10px;width:auto;padding:0 10px;color:var(--muted)">5 / 10 / 20 / 50 / 自定义</span></div>
+
+        <div class="lbl"><span>练习模式</span><span>下拉选择</span></div>
+        <select class="select"><option>🔊 听英写英和中（英文 + 中文）</option><option>🔊 听中写英（中文音频）</option><option>中　看中写英</option><option>A　看英写中</option></select>
+        <div class="select-hint">手机 / 平板 / 电脑统一用下拉，点开即选，不占卡片网格</div>
+
+        <div class="lbl"><span>抽词策略</span><span>下拉选择</span></div>
+        <select class="select"><option>① 只抽新词（排开历史词）</option><option>② 错词 + 新词（复习薄弱词）</option><option>③ 全量随机（不限历史）</option></select>
+        <div class="select-hint">新词 1,204 · 错词 36 · 已熟悉 48 · 全部 3,496（随级别实时更新）</div>
+
+        <div class="lbl"><span>已熟悉词怎么处理</span><span>下拉选择</span></div>
+        <select class="select"><option>① 跳过已熟悉词（默认）</option><option>② 已熟悉词也参与抽词</option><option>③ 只抽已熟悉词（复习用）</option></select>
+        <div class="select-hint">① 不进抽词池 · ② 和普通词一起抽 · ③ 只从已熟悉词里抽</div>
+
+        <div class="lbl"><span>学习流程</span><span>决定主按钮去向</span></div>
+        <div class="seg"><span class="on">先背诵再听写</span><span>直接听写</span></div>
+
+        <div class="lbl"><span>出题顺序</span><span>同轮无放回，不重复</span></div>
+        <div class="seg"><span class="on">随机打乱</span><span>按词频</span><span>按字母</span></div>
+
+        <div class="lbl"><span>音频设置</span></div>
+        <div class="seg"><span class="on">美音</span><span>英音</span><span class="on">自动播放</span><span>0.75×</span><span class="on">1×</span><span>1.25×</span></div>
+
+        <div class="btn">先背诵（10 词）</div>
+        <div class="btn ghost">只背诵，不听写</div>
+
+        <div class="lbl"><span>自定义词库</span><span>导入 / 导出 / 清空</span></div>
+        <div class="textarea">每行一个词：apple,苹果　（可留空显示空状态引导）</div>
+        <div class="btn ghost">生成听写纸</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">03</span><h2>背诵页 · 只标已熟悉与原位补位</h2><span class="sec-note">点「已熟悉」→ 抽离 → 原位补 1 词 → 卡片立刻换新（每次都补）</span></div>
+    <div class="grid two">
+      <div class="frame">
+        <div class="frame-title">
+          <strong>卡片视图（默认）</strong>
+          <span class="viewtabs"><span class="on">卡片</span><span>列表</span></span>
+        </div>
+        <div class="phone">
+          <div class="progress"><span>退出</span><div class="bar"><i></i></div><span>3 / 10</span><span class="viewtabs"><span class="on">全部</span><span>只看未标记</span></span></div>
+          <div class="toast">✅ <b>abacus</b> 已熟悉 → <b>ability</b> 原位顶替第 3 词，卡片已换新　<span style="text-decoration:underline;cursor:pointer">撤销</span></div>
+          <div class="wordcard">
+            <div class="badge-new" style="display:inline-block;margin-bottom:6px">＋ 新补入 · 顶替第 3 词</div>
+            <div class="big-word">ability</div>
+            <div class="card-ipa">英 /əˈbɪləti/　美 /əˈbɪləti/</div>
+            <div class="card-cn">n. 能力</div>
+            <div class="card-en">the quality of being able to do something</div>
+            <div class="mini-play">▶</div>
+            <div class="hint">美音 / 英音可切换 · 可设进入自动播放</div>
+          </div>
+          <div class="familiar"><div>✅ 已熟悉　（抽离本词 + 原位补 1 个新词）</div></div>
+          <div class="swap"><span>第 3 词 abacus</span><i>›</i><span>已熟悉</span><i>›</i><span class="hi">ability 原位顶替</span><i>›</i><span>进度仍 3 / 10，总数仍 10 词</span></div>
+          <div class="row-btns"><div>← 上一词</div><div>🔊 再听一次</div><div>下一词 →（暂不标记）</div></div>
+          <div class="btn">结束背诵 → 开始听写（用补位后的本批词）</div>
+          <div class="btn ghost">✅ 已熟悉词库（48 词）</div>
+          <div class="legend">← → 翻词 · 空格播放 · F / 2 设为已熟悉 · Z 撤销 · Enter 结束（<b>无「生词」按钮</b>）<br>每次标记必定补 1 词，原位顶替、立刻显示；补位池三级放宽，确实无词可补才减 1 并提示。本页不测试、不判分。</div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-title">
+          <strong>列表视图（快速过词）</strong>
+          <span class="viewtabs"><span>卡片</span><span class="on">列表</span></span>
+        </div>
+        <div class="phone">
+          <div class="progress"><span>退出</span><div class="bar"><i style="width:60%"></i></div><span>6 / 10</span><span>✅ 已熟悉 48 词</span></div>
+          <div class="toast"><b>abacus</b> 已熟悉 → <b>ability</b> 原位顶替第 3 行，列表已刷新　<span style="text-decoration:underline;cursor:pointer">撤销</span></div>
+          <div class="study-row"><span class="w">beneficial</span><span class="p">/ˌbenɪˈfɪʃl/</span><span class="c">adj. 有益的</span><span>▶</span><span class="m">—</span><span class="act">✅ 已熟悉</span></div>
+          <div class="study-row"><span class="w">abandon</span><span class="p">/əˈbændən/</span><span class="c">v. 放弃</span><span>▶</span><span class="m">—</span><span class="act">✅ 已熟悉</span></div>
+          <div class="study-row"><span class="w">ability</span><span class="p">/əˈbɪləti/</span><span class="c">n. 能力</span><span>▶</span><span class="badge-new">＋ 新补入</span><span class="act">✅ 已熟悉</span></div>
+          <div class="study-row"><span class="w">balance sheet</span><span class="p">/ˈbæləns ʃiːt/</span><span class="c">n. 资产负债表</span><span>▶</span><span class="m">—</span><span class="act">✅ 已熟悉</span></div>
+          <div class="study-row"><span class="w">suddenly</span><span class="p">/ˈsʌdənli/</span><span class="c">adv. 突然地</span><span>▶</span><span class="m">—</span><span class="act">✅ 已熟悉</span></div>
+          <div class="seg" style="margin-top:12px"><span class="on">全部</span><span>只看未标记</span><span>只看新补入</span><span>按字母排序</span><span>本轮补位 1 次</span></div>
+          <div class="btn">结束背诵 → 开始听写</div>
+          <div class="btn ghost">只背诵，返回首页</div>
+          <div class="legend">只标「已熟悉」，无「生词」标记；已熟悉词原位被新词顶替并写入 <code>backend/data/familiar.json</code>，默认不进入听写与听写纸。抽词时如何处理已熟悉词由配置页下拉决定（跳过 / 也参与 / 只抽已熟悉词）。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">04</span><h2>已熟悉词库页（新增）</h2><span class="sec-note">查看全部已熟悉词 · 移出放回背诵库 · 下一轮起可再抽到</span></div>
+    <div class="grid two">
+      <div class="frame">
+        <div class="frame-title"><strong>已熟悉词库</strong><span class="tag">共 48 词 · 小学 12 / 四级 36</span></div>
+        <div class="phone">
+          <div class="phone-top"><span>← 返回</span><span>导出 / 导入 backend/data/familiar.json · 打印</span></div>
+          <div class="phone-sub">定高虚拟滚动 · 上万词也只渲染 20 个节点；移出即放回背诵库</div>
+          <div class="toast">已将 <b>apple</b> 移出已熟悉词库，放回背诵库　<span style="text-decoration:underline;cursor:pointer">撤销</span></div>
+          <div class="lib-tools">
+            <span class="search">🔍 搜索单词 / 中文释义</span>
+            <select class="select"><option>全部级别</option><option>小学</option><option>四级</option><option>自定义词库</option></select>
+            <select class="select"><option>最近标记</option><option>按字母</option><option>按级别</option><option>按标记次数</option></select>
+          </div>
+          <div class="vscrollbox">
+            <div class="vport">
+              <div class="vinner">
+                <div class="vrow" style="top:0"><b>abacus</b><span>算盘</span><span>小学</span><span class="right">移出 →</span></div>
+                <div class="vrow" style="top:52px"><b>beneficial</b><span>有益的</span><span>四级</span><span class="right">移出 →</span></div>
+                <div class="vrow" style="top:104px"><b>abandon</b><span>放弃</span><span>四级</span><span class="right">移出 →</span></div>
+                <div class="vrow" style="top:156px"><b>ability</b><span>能力</span><span>小学</span><span class="right">移出 →</span></div>
+              </div>
+            </div>
+            <div class="vbar"><i></i></div>
+          </div>
+          <div class="select-hint">容器定高 420px · 行高固定 56px（窄容器 72px）· 只渲染可视区 + 上下 6 行缓冲 · translateY 定位 · rAF 节流</div>
+          <div class="seg" style="margin-top:10px"><span>全选</span><span>批量移出</span><span>清空（二次确认）</span><span>导入 backend/data/familiar.json</span></div>
+          <div class="btn ghost">＋ 去背诵页继续背词</div>
+          <div class="legend">搜索 / 筛选 / 排序后滚动位置归零；每行可播放美音 / 英音 / 中文释义音频。数据由后端保存于 <code>backend/data/familiar.json</code>，可随项目复制、可导入导出。本页不展示正确率、不做测试；<b>已熟悉 ≠ 答对</b>。</div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-title"><strong>状态流转与边界</strong><span class="tag">抽离 ↔ 放回</span></div>
+        <div class="phone">
+          <strong style="font-size:12px">一个词的两种归属</strong>
+          <div class="swap"><span class="hi">背诵库（候选池）</span><i>⇄</i><span class="hi">已熟悉词库（过滤）</span></div>
+          <table class="rule-table" style="margin-top:6px">
+            <tr><th>设为已熟悉</th><td>背诵页点 ✅：<b>抽离本轮 + 写 backend/data/familiar.json + 必定原位补 1 词并立刻显示</b>；练习页点 ✅：只写库，本轮题目不变，下一轮起生效。</td></tr>
+            <tr><th>补位规则</th><td>每次都补：① 当前策略候选池（排除 <code>seenWords</code> 与已熟悉词）→ ② 本级别全量词表（仍去重）→ ③ 确实无词可补才减 1 并提示；不跨级别、不用重复词凑数；10 秒可撤销整套动作，原词回原位。</td></tr>
+            <tr><th>移出放回</th><td>词库页点「移出」：从 <code>backend/data/familiar.json</code> 删除，重新成为候选词，<b>下一轮起</b>可被抽到。</td></tr>
+            <tr><th>当前轮次</th><td>移出<b>不自动回填</b>正在进行的轮次，避免打乱已作答进度；可勾选「同时补回当前轮次」（仅当本轮未满）。</td></tr>
+            <tr><th>候选池</th><td>配置页下拉三选一：<b>跳过已熟悉词（默认）/ 已熟悉词也参与抽词 / 只抽已熟悉词（复习用）</b>。选项①排除已熟悉词；选项②让已熟悉词按当前策略正常进池；选项③改为从当前级别已熟悉词里抽，抽词策略让位。不再使用难懂的「包含 / 排除 / 错词优先」开关。</td></tr>
+            <tr><th>虚拟滚动</th><td>容器定高 420px、行高固定（宽容器 56px / 窄容器 72px）；只渲染可视区 + 上下 6 行缓冲，上下占位撑总高、<code>translateY</code> 定位、rAF 节流、筛选后回顶；上万词时 DOM 始终约 20 个节点。</td></tr>
+            <tr><th>持久化</th><td>由 Node.js 后端单独存 <code>backend/data/familiar.json</code>（<code>version / updatedAt / words[]</code>，按 <code>word</code> 唯一），前端调用 <code>PUT /api/familiar</code>，后端 300ms debounce 后原子写回；不再依赖 File System Access API / IndexedDB，三端行为一致；支持导入 / 导出该文件同步，可随项目复制。</td></tr>
+            <tr><th>统计口径</th><td>已熟悉词数、本轮补位次数单独统计，<b>不计入正确率</b>；已熟悉词默认不进入听写与听写纸，只有配置页选②或③时才可能被抽到。</td></tr>
+          </table>
+          <div class="notice" style="margin-top:12px">📌 背诵页只有一个标记：<b>✅ 已熟悉</b>；卡片视图不再有「生词」按钮，继续背下一词用「下一词」按钮或方向键。原「熟悉 / 掌握」两档已合并为「已熟悉」单一库状态。</div>
+          <div class="legend">入口：配置页顶部「已熟悉 N 词」、背诵页右上角、统计页扩展指标、词库页标签。空状态引导「还没有已熟悉的词，去背诵页点 ✅ 已熟悉」；支持导出 / 导入 <code>backend/data/familiar.json</code> 与批量移出。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">05</span><h2>练习页 · 结果录入页</h2><span class="sec-note">网页无输入框 · 人在纸上写 · 回网页登记结果</span></div>
+    <div class="grid two">
+      <div class="frame">
+        <div class="frame-title"><strong>练习页（只出题，不输入）</strong><span class="tag">模式：听英写英和中</span></div>
+        <div class="phone">
+          <div class="progress"><span>退出</span><div class="bar"><i></i></div><span>3 / 10</span><span>01:24</span></div>
+          <div class="notice">✍️ 播放英文，在纸上写<strong>英文 + 中文</strong>两项。网页不输入答案，写完再回来登记结果。<br><span style="opacity:.8">其他模式：听中写英（中文音频）· 看中写英 · 看英写中</span></div>
+          <div class="stage" style="padding-top:12px">
+            <div class="play">▶</div>
+            <div class="ipa">/ˈæbəkəs/</div>
+            <div class="hint">点击播放 · 空格重播 · 可设置显示音标</div>
+          </div>
+          <div class="row-btns"><div>🔊 重播</div><div>← 上一题</div><div>✅ 标记已熟悉（不改本轮）</div></div>
+          <div class="btn">下一题　Enter</div>
+          <div class="btn ghost">A　显示 / 隐藏标准答案（核对阶段用）</div>
+          <div class="legend">Enter 下一题 · 空格重播 · A 显示答案 · Esc 退出<br>本页不显示对错，也不判分</div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-title"><strong>结果录入页</strong><span class="tag">人自判 · 机器记录</span></div>
+        <div class="phone">
+          <div class="progress"><span>逐题登记</span><div class="bar"><i style="width:80%"></i></div><span>8 / 10</span></div>
+          <div class="result-row"><span class="idx">01</span><span class="wd">abacus</span><span class="ans">n. 算盘</span></div>
+          <div class="result-row" style="padding-top:0"><span class="idx"></span><span class="lbl2">英文</span><span class="tick on">✓</span><span class="cross">✗</span><span class="lbl2" style="margin-left:10px">中文</span><span class="tick">✓</span><span class="cross on">✗</span></div>
+          <div class="result-row"><span class="idx">02</span><span class="wd">apple</span><span class="ans">n. 苹果</span><span class="tick on">✓</span><span class="cross">✗</span></div>
+          <div class="result-row"><span class="idx">03</span><span class="wd">beneficial</span><span class="ans">adj. 有益的</span><span class="tick">✓</span><span class="cross on">✗</span></div>
+          <div class="result-row"><span class="idx">04</span><span class="wd">abandon</span><span class="ans">v. 放弃</span><span class="tick">✓</span><span class="cross">✗</span></div>
+          <div class="result-row"><span class="idx">05</span><span class="wd">balance sheet</span><span class="ans">n. 资产负债表</span><span class="result-input">未录入</span></div>
+          <div class="hint" style="text-align:left;margin-top:8px">点击标准答案可展开 · 可填自己手写的答案/错因 · 已录入可随时改判</div>
+          <div class="ring-wrap" style="margin-top:14px">
+            <svg width="92" height="92" viewBox="0 0 112 112" aria-label="正确率 80%">
+              <circle cx="56" cy="56" r="46" fill="none" stroke="var(--line)" stroke-width="11"/>
+              <circle cx="56" cy="56" r="46" fill="none" stroke="var(--green)" stroke-width="11" stroke-linecap="round" stroke-dasharray="231 289" transform="rotate(-90 56 56)"/>
+              <text x="56" y="61" text-anchor="middle" font-size="19" font-weight="800" fill="var(--text)">80%</text>
+            </svg>
+            <div class="ring-txt"><div>✅ 对 <b>8</b> · ❌ 错 <b>2</b></div><div>⏱ 用时 03:12</div><div>双项模式按答题项计（每题 2 项）</div></div>
+          </div>
+          <div class="btn">重练错题</div>
+          <div class="row-btns"><div>加入词库</div><div>生成听写纸</div><div>返回首页</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">06</span><h2>统计页</h2><span class="sec-note">对应参考图 2 · 数据全部来自用户登记的结果</span></div>
+    <div class="frame">
+      <div class="frame-title"><strong>学习统计</strong><span class="tag">累计数据</span></div>
+      <div class="kpis">
+        <div class="kpi"><b>28</b><span>累计轮数</span></div>
+        <div class="kpi"><b>376</b><span>累计答题</span></div>
+        <div class="kpi"><b>86%</b><span>总正确率</span></div>
+        <div class="kpi"><b>17</b><span>最长连对</span></div>
+      </div>
+      <div class="grid two" style="margin-top:18px">
+        <div class="frame" style="box-shadow:none">
+          <strong style="font-size:12px">最近 5 次正确率</strong>
+          <svg viewBox="0 0 320 130" style="width:100%;height:130px;margin-top:8px" aria-label="正确率趋势">
+            <line x1="20" y1="20" x2="305" y2="20" stroke="var(--line)" stroke-dasharray="3 4"/>
+            <line x1="20" y1="65" x2="305" y2="65" stroke="var(--line)" stroke-dasharray="3 4"/>
+            <line x1="20" y1="110" x2="305" y2="110" stroke="var(--line)"/>
+            <polyline points="20,78 90,62 160,70 230,38 300,30" fill="none" stroke="var(--purple)" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="20" cy="78" r="4" fill="var(--purple)"/><circle cx="90" cy="62" r="4" fill="var(--purple)"/>
+            <circle cx="160" cy="70" r="4" fill="var(--purple)"/><circle cx="230" cy="38" r="4" fill="var(--purple)"/>
+            <circle cx="300" cy="30" r="5" fill="var(--green)"/>
+            <text x="20" y="126" font-size="9" fill="var(--muted)">第1次</text><text x="280" y="126" font-size="9" fill="var(--muted)">第5次</text>
+          </svg>
+          <div class="legend">左旧右新，最近一次满分显示绿点</div>
+        </div>
+        <div class="frame" style="box-shadow:none">
+          <strong style="font-size:12px">本轮答对率</strong>
+          <div class="ring-wrap" style="margin-top:14px">
+            <svg width="120" height="120" viewBox="0 0 112 112" aria-label="答对率 80%">
+              <circle cx="56" cy="56" r="46" fill="none" stroke="var(--line)" stroke-width="11"/>
+              <circle cx="56" cy="56" r="46" fill="none" stroke="var(--green)" stroke-width="11" stroke-linecap="round" stroke-dasharray="231 289" transform="rotate(-90 56 56)"/>
+              <text x="56" y="61" text-anchor="middle" font-size="20" font-weight="800" fill="var(--text)">80%</text>
+            </svg>
+            <div class="ring-txt"><div><span class="dot" style="background:var(--green)"></span>答对 8 题</div><div><span class="dot" style="background:var(--line)"></span>答错 2 题</div></div>
+          </div>
+          <div class="bubble"><span style="font-size:20px">🎯</span><span>状态不错！再练 2 轮就把这 10 词拿下。</span></div>
+        </div>
+      </div>
+      <div class="lbl"><span>扩展指标</span><span>✅ 已熟悉词数（点击进词库页） · 本轮补位次数 · 背诵词数 · 各级别进度 · 连续打卡</span></div>
+      <div class="hint">说明：正确率来自用户在结果录入页登记的「对 / 错」，机器不自动判分；纸质听写批次的回录结果合并计入。<b>已熟悉词数与补位次数来自标记行为，单独统计、不计入正确率。</b></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">07</span><h2>听写纸与答案页</h2><span class="sec-note">A4 纵向 · 人在纸上手写 · 写完回网页录入结果</span></div>
+    <div class="grid two">
+      <div class="frame">
+        <div class="frame-title"><strong>听写纸（第 1 页 / 共 1 页）</strong><span class="tag">每页 10 题</span></div>
+        <div class="paper">
+          <h3>听 写 纸</h3>
+          <div class="meta"><span>日期：2026-12-03</span><span>级别：小学 · 共 10 词</span></div>
+          <div class="desc">根据左侧中文释义，在横线上写出对应的英文单词；最后一页是答案，写完再核对。</div>
+          <div class="pitem"><b>01</b><span class="cn"> n. 算盘</span><span class="line"></span></div>
+          <div class="pitem"><b>02</b><span class="cn"> n. 苹果</span><span class="line"></span></div>
+          <div class="pitem"><b>03</b><span class="cn"> adj. 有益的</span><span class="line"></span></div>
+          <div class="pitem"><b>04</b><span class="cn"> v. 放弃</span><span class="line"></span></div>
+          <div class="pitem"><b>05</b><span class="cn"> n. 资产负债表</span><span class="line"></span></div>
+          <div class="pitem"><b>06</b><span class="cn"> adv. 突然地</span><span class="line"></span></div>
+          <div class="pitem"><b>07</b><span class="cn"> n. 冒险</span><span class="line"></span></div>
+          <div class="pitem"><b>08</b><span class="cn"> v. 组织</span><span class="line"></span></div>
+          <div class="pitem"><b>09</b><span class="cn"> adj. 准确的</span><span class="line"></span></div>
+          <div class="pitem"><b>10</b><span class="cn"> n. 能力</span><span class="line"></span></div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-title"><strong>答案页（独立一页）</strong><span class="tag">写完再核对</span></div>
+        <div class="paper">
+          <h3>答 案 页</h3>
+          <div class="meta"><span>日期：2026-12-03</span><span>级别：小学 · 共 10 词</span></div>
+          <div class="desc">英文单词与中文释义对照，供听写完成后自行核对。</div>
+          <div class="ans-grid">
+            <div><b>01 abacus</b><span>算盘</span></div><div><b>02 apple</b><span>苹果</span></div>
+            <div><b>03 beneficial</b><span>有益的</span></div><div><b>04 abandon</b><span>放弃</span></div>
+            <div><b>05 balance sheet</b><span>资产负债表</span></div><div><b>06 suddenly</b><span>突然地</span></div>
+            <div><b>07 adventure</b><span>冒险</span></div><div><b>08 organize</b><span>组织</span></div>
+            <div><b>09 accurate</b><span>准确的</span></div><div><b>10 ability</b><span>能力</span></div>
+          </div>
+          <div class="legend">打印设置可扩展：每页题数、是否含答案页、是否显示音标；分页保证不出现半截题。<br><b>可从背诵页直接打印「补位后最终的那批词」（已熟悉词不打印）；纸质写完后回「结果录入页」逐题登记对/错与错误内容，可按批次命名留存。</b>已熟悉词库页可单独打印清单，不混入听写纸。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-no">08</span><h2>抽词策略与规则补充</h2><span class="sec-note">候选池三选一 · 已熟悉与补位 · 录入 · 音频 · 数据</span></div>
+    <div class="grid three" style="margin-bottom:18px">
+      <div class="frame">
+        <div class="frame-title"><strong>① 只抽新词</strong><span class="tag">默认</span></div>
+        <div class="legend" style="margin-top:0">候选池 = 本级别词表 − 历史出现过的词<br>已抽过的词<b>全部排除</b>，系统推进新词<br>新词抽完 → 提示切换策略，不自动凑数<br><br>适合：按进度系统背完整个级别</div>
+      </div>
+      <div class="frame">
+        <div class="frame-title"><strong>② 错词 + 新词</strong><span class="tag">复习型</span></div>
+        <div class="legend" style="margin-top:0">候选池 = 历史错词（按词合并）+ 从未抽过的词<br>抽过且答对的词<b>不进池</b>，错词保留<br>选②时已熟悉词按此策略正常进池；选③时本策略让位，只复习已熟悉词<br><br>适合：边推新边反复巩固薄弱词</div>
+      </div>
+      <div class="frame">
+        <div class="frame-title"><strong>③ 全量随机</strong><span class="tag">抽查型</span></div>
+        <div class="legend" style="margin-top:0">候选池 = 本级别词表<b>全部词</b><br>抽过和没抽过的一视同仁<br>跨轮可再次抽到同一词<br><br>适合：不受历史限制的混合随机抽查</div>
+      </div>
+    </div>
+    <div class="frame">
+      <table class="rule-table">
+        <tr><th>抽词规则</th><td>三种候选池策略见上；共同约束：<b>同轮无放回</b>（打乱候选池取前 N，同一词一轮内只出现一次），策略③的全量随机也遵守此条。词表本身已按词去重（11 个级别实测均 0 重复）；数量超过候选池时只提示可用数，<b>不用重复词凑数</b>；「出现过」默认统计本级别全部历史，可切为最近 N 轮；错题重练按 <code>word</code> 合并去重。已熟悉词如何处理由配置页<b>下拉三选一</b>决定：跳过（默认）/ 也参与抽词 / 只抽已熟悉词；选「只抽已熟悉词」时，抽词策略让位，直接从当前级别已熟悉词中抽。</td></tr>
+        <tr><th>背诵规则</th><td>卡片视图展示英文、英美音标、中文释义、可选英文释义与发音；列表视图快速过词；<b>只有一个标记「✅ 已熟悉」</b>，卡片视图无「生词」按钮（既然在背诵页，默认就是要背的词），继续背用「下一词」或方向键。已熟悉是抽词过滤器、不计入正确率；支持只看未标记、按字母排序、中断续背。背完用<b>补位后最终的本批词</b>进入听写。</td></tr>
+        <tr><th>已熟悉与补位</th><td>背诵页点「✅ 已熟悉」<b>原子完成三步</b>：① 从本轮队列抽离 ② 按 <code>word</code> 写入 <code>backend/data/familiar.json</code>（跨级别共享、记录级别与时间）③ <b>必定抽 1 个新词原位顶替</b>，当前卡片/列表行立刻换成新词，进度分母与位置不变（<code>3 / 10</code> 位置上的词由 abacus 变 ability）。补位池三级放宽：当前策略候选池（排除 <code>seenWords</code> 与已熟悉词）→ 本级别全量（仍去重）→ 确实无词可补才减 1；不跨级别、不用重复词凑数；连续标记连续补位；10 秒可撤销整套动作（原词回原位、移出 <code>backend/data/familiar.json</code>、移除补位词）；快捷键 <code>F</code> / <code>2</code> / <code>Z</code>。练习页的「标记已熟悉」只写库、不抽离不补位，下一轮起生效。</td></tr>
+        <tr><th>已熟悉词库页</th><td>独立页面查看全部已熟悉词：总数与级别分布、搜索、级别下拉筛选、排序（最近标记 / 字母 / 级别 / 标记次数）、播放键、导出 / 导入 <code>backend/data/familiar.json</code> / 打印清单、批量移出与清空（二次确认）。<b>定高虚拟滚动</b>：容器固定高度、行高固定，只渲染可视区 + 上下 6 行缓冲，占位块撑总高 + <code>translateY</code> 定位，rAF 节流，筛选后回顶。点「移出」= 从 <code>backend/data/familiar.json</code> 删除该条，<b>放回背诵库重新成为候选词，下一轮起可被抽到</b>；默认<b>不回填当前轮次</b>，可勾选「同时补回当前轮次」。本页不展示正确率、不做测试。</td></tr>
+        <tr><th>模式规则</th><td>四种模式：① <b>听英写英和中</b>——播放英文音频，纸上写英文 + 中文，录入时分两项登记；② <b>听中写英</b>——播放 <code>zh</code> 中文释义音频，纸上写英文；③ <b>看中写英</b>——显示中文写英文；④ <b>看英写中</b>——显示英文写中文。四种模式共用抽词、录入、统计链路。</td></tr>
+        <tr><th>录题规则</th><td><b>机器不自动判题</b>：答案写在纸上，用户逐题登记「对 / 错 / 未录入」；双项模式分别登记英文与中文，正确率按答题项数算（该题计 2 项），两项都对才算该题全对；可附自己手写的答案文本或错因，仅作留存、<b>不参与自动比对</b>；未录入不计入正确率；已录入可随时改判；纸质批次回录与屏幕练习共用同一套结果结构，统计合并计算。</td></tr>
+        <tr><th>音频规则</th><td>路径来自本地 <code>audio/index.json</code>：英文用 <code>us</code>/<code>uk</code>（优先真人 MP3，缺失用合成 M4A），中文用 <code>zh</code>（Tingting 普通话朗读释义）；按模式自动选字段；背诵页与已熟悉词库页每行都提供播放键。美音 / 英音可切换；重播、0.75 / 1 / 1.25 倍速；每题自动播放次数可设；首次播放需用户点击，全程离线。</td></tr>
+        <tr><th>本地数据</th><td>已熟悉词由后端单独存 <code>backend/data/familiar.json</code>（<code>version / updatedAt / words[]</code>，按 <code>word</code> 唯一，记录 level / markedAt / sourceRound / markCount），300ms debounce 原子写回，可随项目复制；浏览器只发同源 <code>/api</code> 请求。用户设置、累计统计、错题本、自定义词库、历史轮次、<b>本轮 seenWords 与补位撤销记录</b>也由后端保存在 <code>backend/data/</code>；词表由用户放入 <code>backend/words/</code>，音频放入 <code>backend/audio/</code>，均不进入构建产物、不入库。</td></tr>
+        <tr><th>补充功能</th><td>已熟悉词库增强（分组折叠、批量移出、备注、虚拟滚动行高自适应、<code>backend/data/familiar.json</code> 导入导出与打印）；补位增强（来源提示、补位历史回看、候选池耗尽预警「本轮补位 N 次」）；背诵页只标「已熟悉」+ 间隔重复；自定义词库优先于级别词表；词库 / 错题 / 记录导入导出；成就与连续打卡；键盘优先与无障碍；结果录入支持「全对」快捷键与连续录入、纸质批次命名回看、可打印的结果登记卡。</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>Memoword 设计稿 v1.12 · 文字版见 design-draft.md · 技术选型待定稿后确定</footer>
+</div>
+<script>
+const btn=document.getElementById('themeBtn');
+btn.addEventListener('click',()=>{
+  const dark=document.documentElement.getAttribute('data-theme')==='dark';
+  document.documentElement.setAttribute('data-theme',dark?'light':'dark');
+  btn.textContent=dark?'切换深色主题':'切换浅色主题';
+});
+</script>
+</body>
+</html>
