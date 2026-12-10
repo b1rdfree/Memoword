@@ -227,7 +227,7 @@ export function PrintPage() {
                     <tr key={`${word.word}-answer-${index}`}>
                       <td>{pageIndex * perPage * 2 + index + 1}</td>
                       <td>{word.word}</td>
-                      <td>{word.cn || word.en || '—'}</td>
+                      <td>{word.cn || '—'}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -5,17 +5,13 @@ import { useAppStore } from './store/useAppStore'
 
 export default function App() {
   const bootstrap = useAppStore((state) => state.bootstrap)
-  const booted = useAppStore((state) => state.booted)
-  const loading = useAppStore((state) => state.loading)
 
   useEffect(() => {
     void bootstrap()
   }, [bootstrap])
 
-  if (!booted || loading) {
-    return <div className="app muted">正在读取本地数据...</div>
-  }
-
+  // 路由必须常驻：loading 时若卸载 HashRouter，回调里的 navigate 会指向旧 history，
+  // 只改 URL 而不更新页面。加载提示改由 Layout 内部处理。
   return (
     <AppProviders>
       <AppRouter />

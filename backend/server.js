@@ -69,9 +69,9 @@ async function handleApi(req, res, pathname, ctx) {
   fail(res, 404, 'NOT_FOUND', `接口不存在: ${pathname}`)
 }
 
-export async function startServer({ port = 4173, host = '0.0.0.0' } = {}) {
+export async function startServer({ port = 4173, host = '0.0.0.0', requireDist = true } = {}) {
   const indexFile = resolve(DIST_DIR, 'index.html')
-  if (!existsSync(indexFile)) {
+  if (requireDist && !existsSync(indexFile)) {
     throw new Error('frontend/dist/index.html 不存在，请先在 frontend/ 执行 pnpm build')
   }
 
@@ -120,7 +120,7 @@ export async function startServer({ port = 4173, host = '0.0.0.0' } = {}) {
 
   console.log(`[server] Memoword 已启动: http://localhost:${port}`)
   console.log(`[server] 局域网访问: http://<本机IP>:${port}`)
-  console.log(`[server] 静态目录: frontend/dist`)
+  console.log(`[server] 静态目录: ${requireDist ? 'frontend/dist' : '开发模式由 Vite 提供'}`)
   console.log(`[server] 后端数据: backend/data`)
 
   return server

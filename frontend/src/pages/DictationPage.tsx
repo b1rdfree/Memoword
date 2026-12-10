@@ -129,7 +129,7 @@ export function DictationPage() {
           上一题
         </button>
         <button className="btn btn-primary" type="button" onClick={next}>
-          下一题 / 完成
+          {round.position + 1 >= round.queue.length ? '完成听写，录入结果' : '下一题'}
           <ChevronRight size={15} />
         </button>
       </div>

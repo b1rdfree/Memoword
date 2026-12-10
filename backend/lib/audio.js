@@ -23,10 +23,11 @@ export function resolveAudioPath(relativePath) {
   if (!decoded || decoded.includes('\0')) return null
   if (decoded.startsWith('/') || /^[A-Za-z]:/.test(decoded) || decoded.includes('\\')) return null
 
-  const parts = decoded.split('/')
+  const relative = decoded.startsWith('audio/') ? decoded.slice('audio/'.length) : decoded
+  const parts = relative.split('/')
   if (parts.some((part) => part === '..' || part === '.' || part === '')) return null
 
-  const full = resolve(AUDIO_DIR, decoded)
+  const full = resolve(AUDIO_DIR, relative)
   if (full !== AUDIO_DIR && !full.startsWith(`${AUDIO_DIR}${sep}`)) return null
   return full
 }

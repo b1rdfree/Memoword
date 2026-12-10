@@ -89,7 +89,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async bootstrap() {
     set({ loading: true, error: null })
     try {
-      const [manifest, audioIndex, familiar, settings, progress, history, mistakes, customWords] =
+      const [manifest, audioIndex, familiar, settingsData, progress, history, mistakes, customWords] =
         await Promise.all([
           api.getManifest(),
           api.getAudioIndex().catch(() => ({})),
@@ -100,6 +100,20 @@ export const useAppStore = create<AppState>((set, get) => ({
           api.getMistakes(),
           api.getCustomWords(),
         ])
+
+      let settings = settingsData
+      if (manifest && !settings.config.level && manifest.levels[0]) {
+        settings = {
+          ...settings,
+          config: { ...settings.config, level: manifest.levels[0].key },
+          updatedAt: isoNow(),
+        }
+        try {
+          await api.putSettings(settings)
+        } catch {
+          // 写入失败不影响本次启动，下次启动会重新补默认值
+        }
+      }
 
       set({
         manifest,
@@ -295,7 +309,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   goStage(stage) {
     const round = get().round
     if (!round) return
-    set({ round: { ...round, stage } })
+    // 背诵结束后进入听写要从第 1 题重过这批词，不能沿用背诵页的最后一题进度
+    const position = stage === 'dictation' ? 0 : round.position
+    set({ round: { ...round, stage, position } })
   },
 
   setPosition(position) {

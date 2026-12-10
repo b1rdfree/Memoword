@@ -10,7 +10,7 @@
 | 三个程序目录 | `script/` 放启动脚本，`backend/` 放 Node 服务与数据，`frontend/` 放前端源码与 `frontend/dist/`；根目录只保留 README、`.gitignore`、`docs/` 等说明文件 |
 | 构建边界 | `pnpm build` 在 `frontend/` 内执行，只产出逻辑层：`frontend/dist/index.html` + `frontend/dist/assets/`；词表、音频、学习数据都不进 bundle |
 | 资源放置 | 资源**不放入 `frontend/dist/`**，而是放入 `backend/words/` 与 `backend/audio/`。这样 `frontend/dist/` 可以随时重建、覆盖、删除，数据不受影响 |
-| 词表 49 MB、音频 7.3 GB | 后端按请求流式读取，不整体加载；音频接口支持 HTTP Range；前端不整包拉取 |
+| 词表 49 MB、音频 5.4 GB | 后端按请求流式读取，不整体加载；音频接口支持 HTTP Range；前端不整包拉取 |
 | 长期记忆 | 后端把状态写入 `backend/data/*.json`（已熟悉词、设置、进度、历史、错题、自定义词库），原子写 + 内存写队列；前端不再用 File System Access API / IndexedDB |
 | 跨端等权 | **手机 / 平板 / 电脑权重相同**。断点只决定排布（单列 / 双列 / 表格），不决定功能与体验优先级；三端功能完全一致 |
 | 多页面 | `react-router-dom` 的 **HashRouter**，后端静态服务只需把未知路径回落到 `index.html` |
@@ -50,7 +50,8 @@
 ```text
 Memoword/
 ├── script/                   # ① 启动脚本
-│   └── start.js              # 唯一入口：node script/start.js
+│   ├── start.js              # 生产入口：node script/start.js
+│   └── dev.js                # 开发模式后端：node script/dev.js
 ├── backend/                  # ② Node.js 脚本集合 + 本地数据
 │   ├── server.js             # HTTP 服务主文件
 │   ├── lib/
@@ -230,23 +231,25 @@ pnpm build       # 输出 frontend/dist，不复制任何资源
 
 # 2) 回到项目根，把资源放进后端目录（一次性操作，之后重建 dist 不用再做）
 cd ..
-cp -R wordbank-data/words backend/words
-cp -R wordbank-data/audio backend/audio
+cp -R wordbank-data/words/. backend/words/
+cp -R wordbank-data/audio/. backend/audio/
 
 # 3) 启动：一个进程同时起前后端
 node script/start.js
 ```
 
-开发时：
+开发时不需要 `pnpm build`，用 `dev.js` 只启动 API，静态页面交给 Vite：
 
 ```bash
-node script/start.js          # 后端 4173
+node script/dev.js            # 后端 4173，不检查 frontend/dist
 cd frontend && pnpm dev       # 前端 5173，/api 自动代理到 4173
 ```
 
-`script/start.js` 读取 `PORT`（默认 `4173`）与 `HOST`（默认 `0.0.0.0`），启动前检查 `frontend/dist/index.html` 是否存在；缺失时给出明确提示，不静默失败。
+`script/start.js` 读取 `PORT`（默认 `4173`）与 `HOST`（默认 `0.0.0.0`），启动前检查 `frontend/dist/index.html` 是否存在；缺失时给出明确提示，不静默失败。`script/dev.js` 读取同样的 `PORT` / `HOST`（默认 `127.0.0.1`），跳过 dist 检查，只启动 API。
 
-本机访问：`http://localhost:4173`
+开发模式访问：`http://localhost:5173`
+
+生产模式本机访问：`http://localhost:4173`
 
 局域网设备访问：先查本机 IP，再用 `http://<本机IP>:4173`。
 

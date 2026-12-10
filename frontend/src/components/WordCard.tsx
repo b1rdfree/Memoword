@@ -18,7 +18,6 @@ export function WordCard({ word, accent = 'us', showIpa = false, paths, children
       <div className="word">{word.word}</div>
       {showIpa && ipa && <div className="ipa">/{ipa.replace(/^\/+|\/+$/g, '')}/</div>}
       {word.cn && <div className="cn">{word.cn}</div>}
-      {word.en && <div className="en">{word.en}</div>}
       <div className="actions" style={{ justifyContent: 'center' }}>
         <AudioButton path={paths?.us} label="美音" />
         <AudioButton path={paths?.uk} label="英音" />

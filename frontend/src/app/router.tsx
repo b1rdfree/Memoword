@@ -22,8 +22,13 @@ const LINKS = [
 ]
 
 function Layout({ children }: { children: ReactNode }) {
+  const booted = useAppStore((state) => state.booted)
   const error = useAppStore((state) => state.error)
   const clearError = useAppStore((state) => state.clearError)
+
+  if (!booted) {
+    return <div className="app muted">正在读取本地数据...</div>
+  }
 
   return (
     <div className="app">

@@ -293,12 +293,6 @@ textarea {
   font-size: 18px;
 }
 
-.word-card .en {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .progress-line {
   display: flex;
   align-items: center;

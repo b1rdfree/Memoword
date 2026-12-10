@@ -305,7 +305,6 @@ footer{text-align:center;color:var(--muted);font-size:11px;margin-top:50px}
             <div class="big-word">ability</div>
             <div class="card-ipa">英 /əˈbɪləti/　美 /əˈbɪləti/</div>
             <div class="card-cn">n. 能力</div>
-            <div class="card-en">the quality of being able to do something</div>
             <div class="mini-play">▶</div>
             <div class="hint">美音 / 英音可切换 · 可设进入自动播放</div>
           </div>
@@ -539,7 +538,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;margin-top:50px}
     <div class="frame">
       <table class="rule-table">
         <tr><th>抽词规则</th><td>三种候选池策略见上；共同约束：<b>同轮无放回</b>（打乱候选池取前 N，同一词一轮内只出现一次），策略③的全量随机也遵守此条。词表本身已按词去重（11 个级别实测均 0 重复）；数量超过候选池时只提示可用数，<b>不用重复词凑数</b>；「出现过」默认统计本级别全部历史，可切为最近 N 轮；错题重练按 <code>word</code> 合并去重。已熟悉词如何处理由配置页<b>下拉三选一</b>决定：跳过（默认）/ 也参与抽词 / 只抽已熟悉词；选「只抽已熟悉词」时，抽词策略让位，直接从当前级别已熟悉词中抽。</td></tr>
-        <tr><th>背诵规则</th><td>卡片视图展示英文、英美音标、中文释义、可选英文释义与发音；列表视图快速过词；<b>只有一个标记「✅ 已熟悉」</b>，卡片视图无「生词」按钮（既然在背诵页，默认就是要背的词），继续背用「下一词」或方向键。已熟悉是抽词过滤器、不计入正确率；支持只看未标记、按字母排序、中断续背。背完用<b>补位后最终的本批词</b>进入听写。</td></tr>
+        <tr><th>背诵规则</th><td>卡片视图展示英文、英美音标、中文释义与发音（词表已移除英文释义字段）；列表视图快速过词；<b>只有一个标记「✅ 已熟悉」</b>，卡片视图无「生词」按钮（既然在背诵页，默认就是要背的词），继续背用「下一词」或方向键。已熟悉是抽词过滤器、不计入正确率；支持只看未标记、按字母排序、中断续背。背完用<b>补位后最终的本批词</b>进入听写。</td></tr>
         <tr><th>已熟悉与补位</th><td>背诵页点「✅ 已熟悉」<b>原子完成三步</b>：① 从本轮队列抽离 ② 按 <code>word</code> 写入 <code>backend/data/familiar.json</code>（跨级别共享、记录级别与时间）③ <b>必定抽 1 个新词原位顶替</b>，当前卡片/列表行立刻换成新词，进度分母与位置不变（<code>3 / 10</code> 位置上的词由 abacus 变 ability）。补位池三级放宽：当前策略候选池（排除 <code>seenWords</code> 与已熟悉词）→ 本级别全量（仍去重）→ 确实无词可补才减 1；不跨级别、不用重复词凑数；连续标记连续补位；10 秒可撤销整套动作（原词回原位、移出 <code>backend/data/familiar.json</code>、移除补位词）；快捷键 <code>F</code> / <code>2</code> / <code>Z</code>。练习页的「标记已熟悉」只写库、不抽离不补位，下一轮起生效。</td></tr>
         <tr><th>已熟悉词库页</th><td>独立页面查看全部已熟悉词：总数与级别分布、搜索、级别下拉筛选、排序（最近标记 / 字母 / 级别 / 标记次数）、播放键、导出 / 导入 <code>backend/data/familiar.json</code> / 打印清单、批量移出与清空（二次确认）。<b>定高虚拟滚动</b>：容器固定高度、行高固定，只渲染可视区 + 上下 6 行缓冲，占位块撑总高 + <code>translateY</code> 定位，rAF 节流，筛选后回顶。点「移出」= 从 <code>backend/data/familiar.json</code> 删除该条，<b>放回背诵库重新成为候选词，下一轮起可被抽到</b>；默认<b>不回填当前轮次</b>，可勾选「同时补回当前轮次」。本页不展示正确率、不做测试。</td></tr>
         <tr><th>模式规则</th><td>四种模式：① <b>听英写英和中</b>——播放英文音频，纸上写英文 + 中文，录入时分两项登记；② <b>听中写英</b>——播放 <code>zh</code> 中文释义音频，纸上写英文；③ <b>看中写英</b>——显示中文写英文；④ <b>看英写中</b>——显示英文写中文。四种模式共用抽词、录入、统计链路。</td></tr>

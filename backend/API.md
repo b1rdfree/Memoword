@@ -97,8 +97,8 @@
   "data": {
     "version": 1,
     "levels": [
-      { "key": "primary", "name": "小学", "count": 3496, "file": "words/primary.json" },
-      { "key": "cet4", "name": "四级", "count": 8955, "file": "words/cet4.json" }
+      { "key": "primary", "name": "小学", "count": 2116, "file": "words/primary.json" },
+      { "key": "cet4", "name": "四级", "count": 6484, "file": "words/cet4.json" }
     ]
   }
 }
@@ -118,14 +118,13 @@
   "data": {
     "level": "cet4",
     "name": "四级",
-    "total": 8955,
+    "total": 6484,
     "words": [
       {
         "word": "abacus",
         "ipaUk": "/ˈæbəkəs/",
         "ipaUs": "/ˈæbəkəs/",
         "cn": "n. 算盘",
-        "en": "a calculating device",
         "pos": "n",
         "collins": 0,
         "oxford": 0,
