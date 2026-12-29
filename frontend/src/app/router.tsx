@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { HashRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { ConfigPage } from '../pages/ConfigPage'
 import { RecitePage } from '../pages/RecitePage'
 import { FamiliarLibraryPage } from '../pages/FamiliarLibraryPage'
@@ -74,6 +74,7 @@ export function AppRouter() {
           <Route path="/words" element={<WordsPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/print" element={<PrintPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>
     </HashRouter>

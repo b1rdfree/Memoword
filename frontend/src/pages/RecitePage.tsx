@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react'
 import { Toast } from 'antd-mobile'
 import { Check, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -13,6 +14,81 @@ export function RecitePage() {
   const markFamiliar = useAppStore((state) => state.markFamiliar)
   const undoLastMark = useAppStore((state) => state.undoLastMark)
   const goStage = useAppStore((state) => state.goStage)
+  const [undoVisible, setUndoVisible] = useState(false)
+  const [playSignal, setPlaySignal] = useState(0)
+
+  const lastMarkAt = round?.lastMark?.at
+  const current = round?.queue[round.position]
+
+  useEffect(() => {
+    setPlaySignal(0)
+  }, [round?.roundId, round?.position, current?.word])
+
+  useEffect(() => {
+    if (!lastMarkAt) {
+      setUndoVisible(false)
+      return
+    }
+    const remaining = 10_000 - (Date.now() - lastMarkAt)
+    if (remaining <= 0) {
+      setUndoVisible(false)
+      return
+    }
+    setUndoVisible(true)
+    const timer = window.setTimeout(() => setUndoVisible(false), remaining)
+    return () => window.clearTimeout(timer)
+  }, [lastMarkAt])
+
+  const next = useCallback(() => {
+    if (!round) return
+    if (round.position + 1 >= round.queue.length) {
+      goStage('dictation')
+      navigate('/dictation')
+      return
+    }
+    setPosition(round.position + 1)
+  }, [round, goStage, navigate, setPosition])
+
+  const previous = useCallback(() => {
+    if (!round || round.position === 0) return
+    setPosition(round.position - 1)
+  }, [round, setPosition])
+
+  const mark = useCallback(async () => {
+    if (!current) return
+    const result = await markFamiliar(current.word, true, current.cn)
+    if (result.replaced && result.replacementWord) {
+      Toast.show({ content: `${current.word} 已熟悉 → 原位补入 ${result.replacementWord}` })
+    } else {
+      Toast.show({ content: `${current.word} 已熟悉，本级别已无词可补，本轮减 1` })
+    }
+  }, [current, markFamiliar])
+
+  useEffect(() => {
+    if (!round || !current) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        previous()
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        next()
+      } else if (event.code === 'Space') {
+        event.preventDefault()
+        setPlaySignal((value) => value + 1)
+      } else if (event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        void mark()
+      } else if (event.key.toLowerCase() === 'z' && undoVisible) {
+        event.preventDefault()
+        void undoLastMark()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [round, current, previous, next, mark, undoVisible, undoLastMark])
 
   if (!round) {
     return (
@@ -26,7 +102,6 @@ export function RecitePage() {
     )
   }
 
-  const current = round.queue[round.position]
   if (!current) {
     return (
       <section className="card">
@@ -41,24 +116,7 @@ export function RecitePage() {
   const config = settings?.config
   const paths = audioIndex[current.word]
   const isReplacement = round.lastMark?.replacement === current.word
-  const canUndo = round.lastMark && Date.now() - round.lastMark.at <= 10_000
   const progress = round.queue.length ? ((round.position + 1) / round.queue.length) * 100 : 0
-
-  const next = () => {
-    if (round.position + 1 >= round.queue.length) {
-      goStage('dictation')
-      navigate('/dictation')
-      return
-    }
-    setPosition(round.position + 1)
-  }
-
-  const previous = () => setPosition(round.position - 1)
-
-  const mark = async () => {
-    await markFamiliar(current.word, true)
-    Toast.show({ content: '已加入已熟悉词库，并原位补 1 词' })
-  }
 
   return (
     <>
@@ -78,13 +136,23 @@ export function RecitePage() {
 
       {isReplacement && <div className="hint" style={{ marginBottom: 10 }}>＋ 新补入</div>}
 
-      <WordCard word={current} accent={config?.accent} showIpa={config?.showIpa} paths={paths}>
+      <WordCard
+        key={`${round.roundId}-${round.position}-${current.word}`}
+        word={current}
+        accent={config?.accent}
+        showIpa={config?.showIpa}
+        paths={paths}
+        autoPlay={Boolean(config?.autoPlay)}
+        replayCount={config?.replayCount ?? 1}
+        rate={config?.rate}
+        playSignal={playSignal}
+      >
         <div className="actions" style={{ justifyContent: 'center' }}>
           <button className="btn btn-danger" type="button" onClick={() => void mark()}>
             <Check size={15} />
             已熟悉
           </button>
-          {canUndo && (
+          {undoVisible && (
             <button className="btn" type="button" onClick={() => void undoLastMark()}>
               <RotateCcw size={15} />
               撤销（10 秒）
@@ -105,10 +173,11 @@ export function RecitePage() {
           上一词
         </button>
         <button className="btn btn-primary" type="button" onClick={next}>
-          下一词
+          {round.position + 1 >= round.queue.length ? '进入听写' : '下一词'}
           <ChevronRight size={15} />
         </button>
       </div>
+      <div className="hint">快捷键：← 上一词 · → 下一词 · 空格 重播 · F 设为已熟悉 · Z 撤销</div>
     </>
   )
 }

@@ -21,8 +21,13 @@ function calculateStreakDays(rounds: HistoryRound[]) {
   const days = new Set(rounds.map((round) => dateKey(round.finishedAt || round.startedAt)).filter(Boolean))
   if (days.size === 0) return 0
 
-  let streak = 0
   const cursor = new Date()
+  if (!days.has(dateKey(cursor.toISOString()))) {
+    cursor.setDate(cursor.getDate() - 1)
+    if (!days.has(dateKey(cursor.toISOString()))) return 0
+  }
+
+  let streak = 0
   for (;;) {
     const key = dateKey(cursor.toISOString())
     if (!key || !days.has(key)) break
@@ -178,7 +183,7 @@ export function StatsPage() {
         </div>
 
         <div className="hint" style={{ marginTop: 12 }}>
-          听英写英和中式每题按 2 个答题项计算，两个都对才算该题全对。
+          听英写英和中模式每题按 2 个答题项计算，两个都对才算该题全对。
         </div>
       </section>
 
@@ -238,7 +243,7 @@ export function StatsPage() {
               <span>背诵已见词</span>
             </div>
             <div className="stat">
-              <b>{round?.replacedCount || 0}</b>
+              <b>{round ? round.replacedCount : lastRound?.replacedCount ?? 0}</b>
               <span>本轮补位次数</span>
             </div>
             <div className="stat">
@@ -251,7 +256,14 @@ export function StatsPage() {
               查看已熟悉词库
               <ArrowRight size={15} />
             </button>
-            <button className="btn btn-accent" type="button" onClick={() => void startMistakeRound()}>
+            <button
+              className="btn btn-accent"
+              type="button"
+              disabled={(mistakes?.words.length || 0) === 0}
+              onClick={async () => {
+                if (await startMistakeRound()) navigate('/recite')
+              }}
+            >
               <RotateCcw size={15} />
               重练错题
             </button>

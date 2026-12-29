@@ -41,6 +41,22 @@ function rangeNotSatisfiable(res, size) {
   res.end()
 }
 
+function pipeFileStream(full, res, options) {
+  const stream = createReadStream(full, options)
+  stream.on('error', (error) => {
+    console.error('[audio] 读取音频流失败:', error)
+    if (!res.headersSent) {
+      fail(res, 500, 'INTERNAL_ERROR', '读取音频文件失败')
+    } else {
+      res.destroy(error)
+    }
+  })
+  res.on('close', () => {
+    if (!stream.destroyed) stream.destroy()
+  })
+  stream.pipe(res)
+}
+
 export async function serveAudio(req, res, relativePath) {
   const full = resolveAudioPath(relativePath)
   if (!full) {
@@ -79,7 +95,7 @@ export async function serveAudio(req, res, relativePath) {
       res.end()
       return
     }
-    createReadStream(full).pipe(res)
+    pipeFileStream(full, res)
     return
   }
 
@@ -126,5 +142,5 @@ export async function serveAudio(req, res, relativePath) {
     return
   }
 
-  createReadStream(full, { start, end }).pipe(res)
+  pipeFileStream(full, res, { start, end })
 }

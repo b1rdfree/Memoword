@@ -162,7 +162,7 @@
 }
 ```
 
-路径相对于 `backend/audio/`。前端播放时拼接为 `/api/audio/${path}`。
+路径相对于 `backend/audio/`。实际 `backend/audio/index.json` 中的条目若已包含前导 `audio/` 前缀（如 `"audio/us/abacus.mp3"`），后端 `/api/audio/*` 会自动兼容剥离一次前导 `audio/`。前端播放时拼接为 `/api/audio/${path}`。
 
 ### GET /api/audio/*
 

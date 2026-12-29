@@ -10,9 +10,9 @@
 # 英语词库数据：整个目录本地自行保存，不入库
 # 体积约 2.8 GB，其中音频 2.6 GB、词表 49 MB、SQLite 123 MB
 # ============================================
-wordbank-data/
-data/
-audio/
+/wordbank-data/
+/data/
+/audio/
 
 # 后端运行时数据 / 用户手动放入的资源（不入库）
 backend/data/

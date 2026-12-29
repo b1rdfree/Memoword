@@ -6,7 +6,7 @@
 
 - ✅ 词库数据已在本地准备好（见下方「数据」）
 - ✅ 前后端代码已实现（配置 / 背诵 / 已熟悉词库 / 听写 / 结果录入 / 词库与错题 / 统计 / 打印）
-- ⬜ 前端依赖尚未安装、尚未构建；由用户手动执行
+- ✅ 前端依赖已安装，构建产物通过 `cd frontend && pnpm build` 生成到 `frontend/dist/`
 
 本仓库只保存**代码和 README**；整个 `wordbank-data/` 目录（含词表、音频、SQLite、原始数据和构建脚本）体积很大，不入库，由本地自行保存。克隆仓库后需要按下面的说明把数据放到本地，程序才能运行。
 
@@ -46,11 +46,10 @@ node script/start.js
 
 ```bash
 # 终端 A：只启动后端 API（4173，不检查 frontend/dist）
-node /Users/nonight/private/Memoword/script/dev.js
+node script/dev.js
 
 # 终端 B：Vite 开发服务器（5173，/api 自动代理到 4173）
-cd /Users/nonight/private/Memoword/frontend
-pnpm dev
+cd frontend && pnpm dev
 ```
 
 浏览器打开 `http://localhost:5173`。生产启动仍用 `node script/start.js`，访问 4173。

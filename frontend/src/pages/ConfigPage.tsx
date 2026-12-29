@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Switch } from 'antd-mobile'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -24,12 +24,27 @@ export function ConfigPage() {
   const updateSettings = useAppStore((state) => state.updateSettings)
   const startRound = useAppStore((state) => state.startRound)
   const loading = useAppStore((state) => state.loading)
+  const [targetInput, setTargetInput] = useState('')
+  const [replayInput, setReplayInput] = useState('')
 
   useEffect(() => {
-    if (!settings || !manifest || settings.config.level) return
+    if (!settings || !manifest) return
     const first = manifest.levels[0]
-    if (first) void updateSettings({ level: first.key })
-  }, [settings, manifest, updateSettings])
+    if (!settings.config.level && first) {
+      void updateSettings({ level: first.key })
+      return
+    }
+    if (settings.config.level === 'custom' && !(customWords?.words?.length) && first) {
+      void updateSettings({ level: first.key })
+    }
+  }, [settings, manifest, customWords?.words?.length, updateSettings])
+
+  useEffect(() => {
+    if (settings) {
+      setTargetInput(String(settings.config.targetCount))
+      setReplayInput(String(settings.config.replayCount))
+    }
+  }, [settings?.config.targetCount, settings?.config.replayCount])
 
   if (!settings) return null
   const config = settings.config
@@ -39,6 +54,19 @@ export function ConfigPage() {
   }
   const selected = levels.find((item) => item.key === config.level)
   const seenCount = progress?.levels?.[config.level]?.seen?.length || 0
+  const isReviewFamiliar = config.familiarOption === 'onlyFamiliar'
+
+  const clampTarget = (raw: string) => {
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed) || raw.trim() === '') return config.targetCount
+    return Math.max(1, Math.min(200, Math.round(parsed)))
+  }
+
+  const clampReplay = (raw: string) => {
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed) || raw.trim() === '') return config.replayCount
+    return Math.max(0, Math.min(5, Math.round(parsed)))
+  }
 
   const start = async (stage: 'recite' | 'dictation') => {
     await startRound(stage)
@@ -95,6 +123,7 @@ export function ConfigPage() {
             <select
               id="strategy"
               value={config.strategy}
+              disabled={isReviewFamiliar}
               onChange={(event) => void updateSettings({ strategy: event.target.value as Strategy })}
             >
               {Object.entries(STRATEGY_LABELS).map(([value, label]) => (
@@ -103,6 +132,9 @@ export function ConfigPage() {
                 </option>
               ))}
             </select>
+            {isReviewFamiliar && (
+              <div className="hint">复习模式下直接从当前级别已熟悉词中抽取，抽词策略暂不生效。</div>
+            )}
           </div>
 
           <div className="field">
@@ -123,16 +155,28 @@ export function ConfigPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="targetCount">本轮词数</label>
+            <label htmlFor="targetCount">本轮词数（1–200）</label>
             <input
               id="targetCount"
               type="number"
               min={1}
               max={200}
-              value={config.targetCount}
-              onChange={(event) =>
-                void updateSettings({ targetCount: Math.max(1, Number(event.target.value) || 1) })
-              }
+              value={targetInput}
+              onChange={(event) => {
+                const raw = event.target.value
+                setTargetInput(raw)
+                const parsed = Number(raw)
+                if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 1 && parsed <= 200) {
+                  void updateSettings({ targetCount: Math.round(parsed) })
+                }
+              }}
+              onBlur={() => {
+                const clamped = clampTarget(targetInput)
+                setTargetInput(String(clamped))
+                if (clamped !== config.targetCount) {
+                  void updateSettings({ targetCount: clamped })
+                }
+              }}
             />
             <div className="hint">候选不足时按实际数量出题，不用重复词凑数。</div>
           </div>
@@ -182,16 +226,28 @@ export function ConfigPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="replayCount">每题自动播放次数</label>
+            <label htmlFor="replayCount">每题自动播放次数（0–5）</label>
             <input
               id="replayCount"
               type="number"
               min={0}
               max={5}
-              value={config.replayCount}
-              onChange={(event) =>
-                void updateSettings({ replayCount: Math.max(0, Number(event.target.value) || 0) })
-              }
+              value={replayInput}
+              onChange={(event) => {
+                const raw = event.target.value
+                setReplayInput(raw)
+                const parsed = Number(raw)
+                if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 && parsed <= 5) {
+                  void updateSettings({ replayCount: Math.round(parsed) })
+                }
+              }}
+              onBlur={() => {
+                const clamped = clampReplay(replayInput)
+                setReplayInput(String(clamped))
+                if (clamped !== config.replayCount) {
+                  void updateSettings({ replayCount: clamped })
+                }
+              }}
             />
           </div>
 

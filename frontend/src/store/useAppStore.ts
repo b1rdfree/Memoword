@@ -20,6 +20,11 @@ import type {
 
 type Theme = 'light' | 'dark'
 
+interface MarkResult {
+  replaced: boolean
+  replacementWord?: string
+}
+
 interface AppState {
   manifest: WordManifest | null
   audioIndex: AudioIndex
@@ -40,11 +45,11 @@ interface AppState {
   clearError: () => void
   updateSettings: (patch: Partial<Settings>) => Promise<void>
   startRound: (stage: 'recite' | 'dictation') => Promise<void>
-  startMistakeRound: () => Promise<void>
+  startMistakeRound: () => Promise<boolean>
   startPaperBatch: (words: WordEntry[], label?: string) => void
   goStage: (stage: RoundState['stage']) => void
   setPosition: (position: number) => void
-  markFamiliar: (word: string, fromRound: boolean) => Promise<void>
+  markFamiliar: (word: string, fromRound: boolean, cn?: string) => Promise<MarkResult>
   removeFamiliar: (word: string) => Promise<void>
   batchRemoveFamiliar: (words: string[]) => Promise<void>
   undoLastMark: () => Promise<void>
@@ -54,6 +59,8 @@ interface AppState {
   completeRound: (items: RoundItemResult[]) => Promise<void>
   cancelRound: () => void
 }
+
+let bootstrapPromise: Promise<void> | null = null
 
 function isoNow() {
   return new Date().toISOString()
@@ -87,49 +94,57 @@ export const useAppStore = create<AppState>((set, get) => ({
   error: null,
 
   async bootstrap() {
+    if (bootstrapPromise) return bootstrapPromise
+    if (get().booted && get().manifest) return
+
     set({ loading: true, error: null })
-    try {
-      const [manifest, audioIndex, familiar, settingsData, progress, history, mistakes, customWords] =
-        await Promise.all([
-          api.getManifest(),
-          api.getAudioIndex().catch(() => ({})),
-          api.getFamiliar(),
-          api.getSettings(),
-          api.getProgress(),
-          api.getHistory(),
-          api.getMistakes(),
-          api.getCustomWords(),
-        ])
+    bootstrapPromise = (async () => {
+      try {
+        const [manifest, audioIndex, familiar, settingsData, progress, history, mistakes, customWords] =
+          await Promise.all([
+            api.getManifest(),
+            api.getAudioIndex().catch(() => ({})),
+            api.getFamiliar(),
+            api.getSettings(),
+            api.getProgress(),
+            api.getHistory(),
+            api.getMistakes(),
+            api.getCustomWords(),
+          ])
 
-      let settings = settingsData
-      if (manifest && !settings.config.level && manifest.levels[0]) {
-        settings = {
-          ...settings,
-          config: { ...settings.config, level: manifest.levels[0].key },
-          updatedAt: isoNow(),
+        let settings = settingsData
+        if (manifest && !settings.config.level && manifest.levels[0]) {
+          settings = {
+            ...settings,
+            config: { ...settings.config, level: manifest.levels[0].key },
+            updatedAt: isoNow(),
+          }
+          try {
+            await api.putSettings(settings)
+          } catch {
+            // 写入失败不影响本次启动，下次启动会重新补默认值
+          }
         }
-        try {
-          await api.putSettings(settings)
-        } catch {
-          // 写入失败不影响本次启动，下次启动会重新补默认值
-        }
+
+        set({
+          manifest,
+          audioIndex,
+          familiar,
+          settings,
+          progress,
+          history,
+          mistakes,
+          customWords,
+        })
+      } catch (error) {
+        set({ error: errorMessage(error) })
+      } finally {
+        set({ loading: false, booted: true })
+        bootstrapPromise = null
       }
+    })()
 
-      set({
-        manifest,
-        audioIndex,
-        familiar,
-        settings,
-        progress,
-        history,
-        mistakes,
-        customWords,
-      })
-    } catch (error) {
-      set({ error: errorMessage(error) })
-    } finally {
-      set({ loading: false, booted: true })
-    }
+    return bootstrapPromise
   },
 
   setTheme(theme) {
@@ -229,27 +244,47 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { settings, manifest, mistakes } = get()
     if (!settings || !manifest) {
       set({ error: '数据尚未加载完成' })
-      return
+      return false
     }
 
-    const level = settings.config.level
-    const wrongSet = new Set(mistakes?.words.map((item) => item.word) || [])
-    if (wrongSet.size === 0) {
+    const mistakeEntries = mistakes?.words || []
+    if (mistakeEntries.length === 0) {
       set({ error: '错题本还是空的，先录几道错题再来重练' })
-      return
+      return false
     }
 
+    const level = settings.config.level || 'custom'
     set({ loading: true, error: null })
     try {
-      const words = await getWords(level)
-      const levelName =
-        manifest.levels.find((item) => item.key === level)?.name ||
-        (level === 'custom' ? '自定义' : level)
-      const queue = shuffle(uniqueWords(words).filter((item) => wrongSet.has(item.word)))
+      const uniqueLevels = Array.from(
+        new Set(mistakeEntries.map((item) => item.level).filter(Boolean)),
+      )
+      const dict = new Map<string, WordEntry>()
+      await Promise.all(
+        uniqueLevels.map(async (lvl) => {
+          try {
+            const list = await getWords(lvl)
+            for (const entry of list) {
+              if (!dict.has(entry.word)) dict.set(entry.word, entry)
+            }
+          } catch {
+            // 某些自定义/已删级别可能读取失败，下面用错题记录兜底
+          }
+        }),
+      )
+
+      const queue = shuffle(
+        uniqueWords(
+          mistakeEntries.map((entry) => {
+            const matched = dict.get(entry.word)
+            return matched || { word: entry.word, cn: entry.cn || '', levels: [entry.level] }
+          }),
+        ),
+      )
 
       if (queue.length === 0) {
-        set({ error: `当前级别没有找到错题词，错题本共 ${wrongSet.size} 词，可能来自其他级别` })
-        return
+        set({ error: '错题本中没有可重练的单词' })
+        return false
       }
 
       set({
@@ -257,7 +292,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           roundId: makeRoundId(),
           startedAt: isoNow(),
           level,
-          levelName: `${levelName} · 错题重练`,
+          levelName: `错题重练（${queue.length} 词）`,
           mode: settings.config.mode,
           strategy: 'wrongAndNew',
           familiarOption: settings.config.familiarOption,
@@ -266,11 +301,13 @@ export const useAppStore = create<AppState>((set, get) => ({
           position: 0,
           stage: 'recite',
           replacedCount: 0,
-          warnings: [`只重练本级别错题 ${queue.length} 词`],
+          warnings: [`已汇总错题本共 ${queue.length} 词（跨级别自动去重）`],
         },
       })
+      return true
     } catch (error) {
       set({ error: errorMessage(error) })
+      return false
     } finally {
       set({ loading: false })
     }
@@ -321,24 +358,35 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ round: { ...round, position: clamped } })
   },
 
-  async markFamiliar(word, fromRound) {
+  async markFamiliar(word, fromRound, cn) {
     const familiar = get().familiar
-    if (!familiar) return
+    if (!familiar) return { replaced: false }
 
     const existing = familiar.words.find((item) => item.word === word)
+    const previousRecord = existing ? { ...existing } : undefined
     const round = get().round
+    const queueMatch = round?.queue.find((item) => item.word === word)
     const level = round?.level || get().settings?.config.level || ''
+    const resolvedCn = cn ?? queueMatch?.cn ?? existing?.cn ?? ''
     const markedAt = isoNow()
 
     const words = existing
       ? familiar.words.map((item) =>
-          item.word === word ? { ...item, markCount: item.markCount + 1, markedAt } : item,
+          item.word === word
+            ? {
+                ...item,
+                markCount: item.markCount + 1,
+                markedAt,
+                cn: resolvedCn || item.cn,
+              }
+            : item,
         )
       : [
           ...familiar.words,
           {
             word,
             level,
+            cn: resolvedCn,
             markedAt,
             sourceRound: round?.roundId,
             markCount: 1,
@@ -349,54 +397,78 @@ export const useAppStore = create<AppState>((set, get) => ({
     const nextFamiliar: FamiliarDoc = { ...familiar, words, updatedAt: markedAt }
     set({ familiar: nextFamiliar })
 
-    Promise.resolve(api.putFamiliar(nextFamiliar)).catch((error) => {
+    try {
+      await api.putFamiliar(nextFamiliar)
+    } catch (error) {
       set({ error: errorMessage(error) })
-    })
+    }
 
-    if (!fromRound || !round) return
+    if (!fromRound || !round) return { replaced: false }
 
-    const index = round.queue.findIndex((item) => item.word === word)
-    if (index < 0) return
+    const targetRoundId = round.roundId
+    const targetLevel = round.level
+    const sourceWords = get().manifest ? await getWords(targetLevel) : round.queue
 
-    const sourceWords = get().manifest ? await getWords(round.level) : round.queue
-    const queueWords = new Set(round.queue.map((item) => item.word))
-    const familiarSet = new Set(words.map((item) => item.word))
-    const seenSet = new Set([...round.seenWords, word])
+    // 重新读取最新状态，避免异步加载期间用户切换/撤销造成覆盖
+    const latestRound = get().round
+    const latestFamiliar = get().familiar
+    if (!latestRound || latestRound.roundId !== targetRoundId) return { replaced: false }
+
+    const index = latestRound.queue.findIndex((item) => item.word === word)
+    if (index < 0) return { replaced: false }
+
+    const original = latestRound.queue[index]
+    const queueWords = new Set(latestRound.queue.map((item) => item.word))
+    const familiarSet = new Set((latestFamiliar?.words || words).map((item) => item.word))
+    const roundSeenSet = new Set([...latestRound.seenWords, word])
+    const progressSeenSet = new Set(get().progress?.levels?.[targetLevel]?.seen || [])
+    const wrongSet = new Set(get().mistakes?.words.map((item) => item.word) || [])
 
     const replacement = pickReplacement({
       words: sourceWords,
       queueWords,
       familiarSet,
-      seenSet,
+      roundSeenSet,
+      strategy: latestRound.strategy,
+      familiarOption: latestRound.familiarOption,
+      progressSeenSet,
+      wrongSet,
     })
 
-    const queue = [...round.queue]
-    const warnings = [...round.warnings]
+    const queue = [...latestRound.queue]
+    const warnings = [...latestRound.warnings]
+    let nextPosition = latestRound.position
 
     if (replacement) {
       queue[index] = replacement
     } else {
       queue.splice(index, 1)
+      nextPosition = Math.min(latestRound.position, Math.max(0, queue.length - 1))
       warnings.push('本级别已无词可补，本轮减 1')
     }
 
     set({
       round: {
-        ...round,
+        ...latestRound,
         queue,
-        seenWords: [...seenSet],
-        replacedCount: round.replacedCount + 1,
+        position: nextPosition,
+        seenWords: [...roundSeenSet],
+        replacedCount: latestRound.replacedCount + (replacement ? 1 : 0),
         warnings,
         lastMark: {
           word,
-          original: round.queue[index],
+          original,
           index,
-          level: round.level,
+          level: targetLevel,
           replacement: replacement?.word,
+          wasAlreadyFamiliar: Boolean(existing),
+          previousRecord,
           at: Date.now(),
         },
       },
     })
+
+    return { replaced: Boolean(replacement), replacementWord: replacement?.word }
   },
 
   async removeFamiliar(word) {
@@ -441,13 +513,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!round?.lastMark || !familiar) return
     if (Date.now() - round.lastMark.at > 10_000) return
 
-    const { word, original, index, replacement } = round.lastMark
-    const queue = round.queue.filter((item) => item.word !== replacement)
-    const restored = [...queue.slice(0, index), original, ...queue.slice(index)]
+    const { word, original, index, replacement, wasAlreadyFamiliar, previousRecord } = round.lastMark
+    const queue = replacement ? round.queue.filter((item) => item.word !== replacement) : [...round.queue]
+    const clampedIndex = Math.max(0, Math.min(index, queue.length))
+    const restored = [...queue.slice(0, clampedIndex), original, ...queue.slice(clampedIndex)]
+
+    const words =
+      wasAlreadyFamiliar && previousRecord
+        ? familiar.words.some((item) => item.word === word)
+          ? familiar.words.map((item) => (item.word === word ? previousRecord : item))
+          : [...familiar.words, previousRecord]
+        : familiar.words.filter((item) => item.word !== word)
 
     const nextFamiliar: FamiliarDoc = {
       ...familiar,
-      words: familiar.words.filter((item) => item.word !== word),
+      words,
       updatedAt: isoNow(),
     }
 
@@ -456,8 +536,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       round: {
         ...round,
         queue: restored,
+        position: clampedIndex,
         seenWords: round.seenWords.filter((item) => item !== word),
-        replacedCount: Math.max(0, round.replacedCount - 1),
+        replacedCount: Math.max(0, round.replacedCount - (replacement ? 1 : 0)),
         lastMark: undefined,
       },
     })
@@ -521,12 +602,29 @@ export const useAppStore = create<AppState>((set, get) => ({
     const finishedAt = isoNow()
     const level = round.level
     const total = round.queue.length
-    const correct = items.filter((item) => item.correct).length
     const isDual = round.mode === 'listenEnWriteBoth'
-    const itemTotal = isDual ? items.length * 2 : items.length
+
+    const gradedItems = items.filter((item) =>
+      isDual
+        ? typeof item.correctEn === 'boolean' || typeof item.correctCn === 'boolean'
+        : typeof item.correct === 'boolean',
+    )
+    const answered = gradedItems.length
+    const correct = isDual
+      ? gradedItems.filter((item) => item.correctEn === true && item.correctCn === true).length
+      : gradedItems.filter((item) => item.correct === true).length
+    const itemTotal = isDual
+      ? gradedItems.reduce(
+          (sum, item) =>
+            sum +
+            (typeof item.correctEn === 'boolean' ? 1 : 0) +
+            (typeof item.correctCn === 'boolean' ? 1 : 0),
+          0,
+        )
+      : answered
     const itemCorrect = isDual
-      ? items.reduce(
-          (sum, item) => sum + (item.correctEn ? 1 : 0) + (item.correctCn ? 1 : 0),
+      ? gradedItems.reduce(
+          (sum, item) => sum + (item.correctEn === true ? 1 : 0) + (item.correctCn === true ? 1 : 0),
           0,
         )
       : correct
@@ -540,11 +638,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       label: round.label,
       source: round.source || 'screen',
       total,
-      answered: items.length,
+      answered,
       correct,
       itemTotal,
       itemCorrect,
-      items,
+      replacedCount: round.replacedCount,
+      items: gradedItems,
     }
 
     const progress = get().progress
@@ -564,21 +663,31 @@ export const useAppStore = create<AppState>((set, get) => ({
         }
       : { version: 1, updatedAt: finishedAt, levels: { [level]: { seen: [], lastAt: finishedAt } } }
 
+    const wordMap = new Map(round.queue.map((entry) => [entry.word, entry]))
     const mistakes = get().mistakes
-    const nextMistakes: MistakesDoc = { ...(mistakes || { version: 1, updatedAt: finishedAt, words: [] }), updatedAt: finishedAt, words: [...(mistakes?.words || [])] }
-    for (const item of items) {
-      if (item.correct) continue
+    const nextMistakes: MistakesDoc = {
+      ...(mistakes || { version: 1, updatedAt: finishedAt, words: [] }),
+      updatedAt: finishedAt,
+      words: [...(mistakes?.words || [])],
+    }
+    for (const item of gradedItems) {
+      const hasWrong = isDual
+        ? item.correctEn === false || item.correctCn === false
+        : item.correct === false
+      if (!hasWrong) continue
       const wrongParts = isDual
         ? [item.correctEn === false ? '英文' : '', item.correctCn === false ? '中文' : '']
             .filter(Boolean)
             .join('、')
         : ''
       const note = [wrongParts, item.note || ''].filter(Boolean).join('：')
+      const entryCn = wordMap.get(item.word)?.cn || ''
       const existingIndex = nextMistakes.words.findIndex((entry) => entry.word === item.word)
       if (existingIndex >= 0) {
         const existing = nextMistakes.words[existingIndex]
         nextMistakes.words[existingIndex] = {
           ...existing,
+          cn: entryCn || existing.cn,
           wrongCount: existing.wrongCount + 1,
           lastAt: finishedAt,
           note: note || existing.note,
@@ -587,6 +696,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         nextMistakes.words.push({
           word: item.word,
           level,
+          cn: entryCn,
           wrongCount: 1,
           lastAt: finishedAt,
           note,

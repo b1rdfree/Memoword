@@ -38,21 +38,38 @@ function resolveStaticPath(pathname) {
   return full
 }
 
-function sendFile(res, full, status = 200) {
+function sendFile(req, res, full, size, status = 200) {
   const type = MIME[extname(full).toLowerCase()] || 'application/octet-stream'
   res.writeHead(status, {
     'Content-Type': type,
+    'Content-Length': size,
     'Cache-Control': extname(full) === '.html' ? 'no-cache' : 'public, max-age=3600',
   })
-  createReadStream(full).pipe(res)
+  if (req.method === 'HEAD') {
+    res.end()
+    return
+  }
+  const stream = createReadStream(full)
+  stream.on('error', (error) => {
+    console.error('[static] 读取静态文件失败:', error)
+    if (!res.headersSent) {
+      fail(res, 500, 'INTERNAL_ERROR', '读取静态文件失败')
+    } else {
+      res.destroy(error)
+    }
+  })
+  res.on('close', () => {
+    if (!stream.destroyed) stream.destroy()
+  })
+  stream.pipe(res)
 }
 
-async function isFile(full) {
+async function getFileStats(full) {
   try {
     const stats = await stat(full)
-    return stats.isFile()
+    return stats.isFile() ? stats : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -68,29 +85,30 @@ export async function serveStatic(req, res, pathname) {
     return
   }
 
-  if (req.method === 'HEAD' && !(await isFile(target))) {
-    res.writeHead(404, { 'Content-Length': '0' })
-    res.end()
-    return
-  }
-
-  if (await isFile(target)) {
-    sendFile(res, target)
+  const targetStats = await getFileStats(target)
+  if (targetStats) {
+    sendFile(req, res, target, targetStats.size)
     return
   }
 
   // HashRouter 下真实文件只可能是入口或带扩展名的资源；无扩展名路径回落到 index.html。
   const extension = extname(target)
   if (extension) {
+    if (req.method === 'HEAD') {
+      res.writeHead(404, { 'Content-Length': '0' })
+      res.end()
+      return
+    }
     fail(res, 404, 'NOT_FOUND', '静态资源不存在')
     return
   }
 
   const index = resolve(DIST_DIR, 'index.html')
-  if (!(await isFile(index))) {
+  const indexStats = await getFileStats(index)
+  if (!indexStats) {
     fail(res, 500, 'INTERNAL_ERROR', 'frontend/dist/index.html 不存在，请先执行前端构建')
     return
   }
 
-  sendFile(res, index)
+  sendFile(req, res, index, indexStats.size)
 }

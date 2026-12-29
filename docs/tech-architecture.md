@@ -394,8 +394,8 @@ pnpm build
 
 # 3) 把本地素材复制到后端目录（一次性；重建 dist 不用再做）
 cd ..
-cp -R wordbank-data/words backend/words
-cp -R wordbank-data/audio backend/audio
+cp -R wordbank-data/words/. backend/words/
+cp -R wordbank-data/audio/. backend/audio/
 
 # 4) 启动
 node script/start.js

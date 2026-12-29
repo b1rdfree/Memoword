@@ -92,6 +92,8 @@ export function WordsPage() {
       Toast.show({ content: `已导入 ${normalized.length} 词` })
     } catch (error) {
       Toast.show({ content: error instanceof Error ? error.message : '导入失败' })
+    } finally {
+      if (fileRef.current) fileRef.current.value = ''
     }
   }
 
@@ -152,29 +154,34 @@ export function WordsPage() {
         </div>
 
         {saved.length > 0 && (
-          <table style={{ marginTop: 14 }}>
-            <thead>
-              <tr>
-                <th>单词</th>
-                <th>中文</th>
-                <th>播放</th>
-              </tr>
-            </thead>
-            <tbody>
-              {saved.slice(0, 30).map((word) => {
-                const paths = audioIndex[word.word] || {}
-                return (
-                  <tr key={word.word}>
-                    <td>{word.word}</td>
-                    <td className="muted">{word.cn || '—'}</td>
-                    <td>
-                      <AudioButton path={paths.us} label="美" />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <>
+            <table style={{ marginTop: 14 }}>
+              <thead>
+                <tr>
+                  <th>单词</th>
+                  <th>中文</th>
+                  <th>播放</th>
+                </tr>
+              </thead>
+              <tbody>
+                {saved.slice(0, 30).map((word) => {
+                  const paths = audioIndex[word.word] || {}
+                  return (
+                    <tr key={word.word}>
+                      <td>{word.word}</td>
+                      <td className="muted">{word.cn || '—'}</td>
+                      <td>
+                        <AudioButton path={paths.us} label="美" />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {saved.length > 30 && (
+              <div className="hint">仅预览前 30 词，共已保存 {saved.length} 词。</div>
+            )}
+          </>
         )}
       </section>
 
@@ -185,9 +192,15 @@ export function WordsPage() {
         ) : (
           <>
             <div className="actions" style={{ marginTop: 0, marginBottom: 12 }}>
-              <button className="btn btn-accent" type="button" onClick={() => void startMistakeRound()}>
+              <button
+                className="btn btn-accent"
+                type="button"
+                onClick={async () => {
+                  if (await startMistakeRound()) navigate('/recite')
+                }}
+              >
                 <RotateCcw size={15} />
-                重练本级别错题
+                重练错题
               </button>
               <button className="btn" type="button" onClick={() => navigate('/print?source=mistakes')}>
                 <Printer size={15} />
